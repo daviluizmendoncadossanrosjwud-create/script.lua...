@@ -1,0 +1,1184 @@
+-- ============================================================
+-- PUDIMSTEAL HUB | by Anoleg
+-- Key: pudimscripts2026582//38183hainmu
+-- Versão: 2.0 | Server Hop + TP Up + Anti Ragdoll + Inf Jump + Invisible
+-- ============================================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local LP = Players.LocalPlayer
+local Mouse = LP:GetMouse()
+
+-- ============================================================
+-- VARIÁVEIS GLOBAIS DE ESTADO
+-- ============================================================
+local CORRECT_KEY = "pudimscripts2026582//38183hainmu"
+local KEY_LINK = "https://link-center.net/4751120/DIDXc9Ec3vVi"
+
+local F = {
+    NoClip       = false,
+    ESP          = false,
+    XRay         = false,
+    AutoSteal    = false,
+    AutoKick     = false,
+    AutoProximity= false,
+    AntiRagdoll  = false,
+    InfJump      = false,
+    Invisible    = false,
+    SavedCFrame  = nil,
+}
+
+local espObjects     = {}
+local xrayParts      = {}
+local managedPrompts = {}
+
+-- ============================================================
+-- FUNÇÕES UTILITÁRIAS
+-- ============================================================
+
+local function getRainbowColor(offset)
+    offset = offset or 0
+    local t = tick() + offset
+    local r = math.sin(t * 1.5) * 0.5 + 0.5
+    local g = math.sin(t * 1.5 + 2.094) * 0.5 + 0.5
+    local b = math.sin(t * 1.5 + 4.189) * 0.5 + 0.5
+    return Color3.new(r, g, b)
+end
+
+local function applyRGBStroke(instance, thickness)
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = thickness or 3
+    stroke.Color = Color3.new(1, 0, 0)
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = instance
+    RunService.RenderStepped:Connect(function()
+        if stroke and stroke.Parent then
+            stroke.Color = getRainbowColor()
+        end
+    end)
+    return stroke
+end
+
+local function makeDraggable(frame, handle)
+    handle = handle or frame
+    local dragging = false
+    local dragInput, mousePos, framePos
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or
+           input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            mousePos = input.Position
+            framePos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+    handle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or
+           input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - mousePos
+            frame.Position = UDim2.new(
+                framePos.X.Scale, framePos.X.Offset + delta.X,
+                framePos.Y.Scale, framePos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+local function showNotif(text, color)
+    color = color or Color3.fromRGB(100, 255, 100)
+    local SG = Instance.new("ScreenGui")
+    SG.Name = "PudimNotif"
+    SG.ResetOnSpawn = false
+    SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    SG.Parent = LP.PlayerGui
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(0, 340, 0, 44)
+    lbl.Position = UDim2.new(0.5, -170, 0.85, 0)
+    lbl.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+    lbl.TextColor3 = color
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 14
+    lbl.Text = text
+    lbl.BackgroundTransparency = 0.2
+    lbl.BorderSizePixel = 0
+    lbl.Parent = SG
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = lbl
+    applyRGBStroke(lbl, 2)
+
+    task.delay(2.5, function()
+        TweenService:Create(lbl, TweenInfo.new(0.5), {
+            TextTransparency = 1,
+            BackgroundTransparency = 1
+        }):Play()
+        task.wait(0.6)
+        SG:Destroy()
+    end)
+end
+
+-- ============================================================
+-- KEY SYSTEM GUI
+-- ============================================================
+local KeyGui = Instance.new("ScreenGui")
+KeyGui.Name = "PudimKeySystem"
+KeyGui.ResetOnSpawn = false
+KeyGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+KeyGui.Parent = LP.PlayerGui
+
+local KeyFrame = Instance.new("Frame")
+KeyFrame.Name = "KeyFrame"
+KeyFrame.Size = UDim2.new(0, 400, 0, 260)
+KeyFrame.Position = UDim2.new(0.5, -200, 0.5, -130)
+KeyFrame.BackgroundColor3 = Color3.fromRGB(8, 8, 8)
+KeyFrame.BorderSizePixel = 0
+KeyFrame.Active = true
+KeyFrame.Parent = KeyGui
+
+local kCorner = Instance.new("UICorner")
+kCorner.CornerRadius = UDim.new(0, 18)
+kCorner.Parent = KeyFrame
+applyRGBStroke(KeyFrame, 3)
+makeDraggable(KeyFrame)
+
+-- Título
+local keyTitle = Instance.new("TextLabel")
+keyTitle.Size = UDim2.new(1, 0, 0, 50)
+keyTitle.Position = UDim2.new(0, 0, 0, 0)
+keyTitle.BackgroundTransparency = 1
+keyTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+keyTitle.Font = Enum.Font.GothamBold
+keyTitle.TextSize = 22
+keyTitle.Text = "🔑 Key System PudimSteal"
+keyTitle.Parent = KeyFrame
+
+RunService.RenderStepped:Connect(function()
+    if keyTitle and keyTitle.Parent then
+        keyTitle.TextColor3 = getRainbowColor()
+    end
+end)
+
+-- Subtítulo
+local keySub = Instance.new("TextLabel")
+keySub.Size = UDim2.new(1, -40, 0, 30)
+keySub.Position = UDim2.new(0, 20, 0, 48)
+keySub.BackgroundTransparency = 1
+keySub.TextColor3 = Color3.fromRGB(160, 160, 160)
+keySub.Font = Enum.Font.Gotham
+keySub.TextSize = 13
+keySub.Text = "Insira sua key para continuar"
+keySub.Parent = KeyFrame
+
+-- TextBox
+local keyBox = Instance.new("TextBox")
+keyBox.Size = UDim2.new(1, -40, 0, 44)
+keyBox.Position = UDim2.new(0, 20, 0, 88)
+keyBox.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+keyBox.TextColor3 = Color3.fromRGB(220, 220, 220)
+keyBox.PlaceholderText = "Digite sua key aqui..."
+keyBox.PlaceholderColor3 = Color3.fromRGB(80, 80, 80)
+keyBox.Font = Enum.Font.Gotham
+keyBox.TextSize = 14
+keyBox.ClearTextOnFocus = false
+keyBox.BorderSizePixel = 0
+keyBox.Text = ""
+keyBox.Parent = KeyFrame
+
+local kbCorner = Instance.new("UICorner")
+kbCorner.CornerRadius = UDim.new(0, 10)
+kbCorner.Parent = keyBox
+applyRGBStroke(keyBox, 2)
+
+-- Status
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -40, 0, 24)
+statusLabel.Position = UDim2.new(0, 20, 0, 138)
+statusLabel.BackgroundTransparency = 1
+statusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+statusLabel.Font = Enum.Font.GothamBold
+statusLabel.TextSize = 13
+statusLabel.Text = ""
+statusLabel.Parent = KeyFrame
+
+-- Submit
+local submitBtn = Instance.new("TextButton")
+submitBtn.Size = UDim2.new(1, -40, 0, 42)
+submitBtn.Position = UDim2.new(0, 20, 0, 166)
+submitBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+submitBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+submitBtn.Font = Enum.Font.GothamBold
+submitBtn.TextSize = 16
+submitBtn.Text = "SUBMIT"
+submitBtn.BorderSizePixel = 0
+submitBtn.Parent = KeyFrame
+
+local subCorner = Instance.new("UICorner")
+subCorner.CornerRadius = UDim.new(0, 12)
+subCorner.Parent = submitBtn
+applyRGBStroke(submitBtn, 2)
+
+-- Get Key
+local getKeyBtn = Instance.new("TextButton")
+getKeyBtn.Size = UDim2.new(1, -40, 0, 34)
+getKeyBtn.Position = UDim2.new(0, 20, 0, 216)
+getKeyBtn.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
+getKeyBtn.TextColor3 = Color3.fromRGB(140, 200, 255)
+getKeyBtn.Font = Enum.Font.GothamBold
+getKeyBtn.TextSize = 13
+getKeyBtn.Text = "📋 GET KEY"
+getKeyBtn.BorderSizePixel = 0
+getKeyBtn.Parent = KeyFrame
+
+local gkCorner = Instance.new("UICorner")
+gkCorner.CornerRadius = UDim.new(0, 10)
+gkCorner.Parent = getKeyBtn
+
+getKeyBtn.MouseButton1Click:Connect(function()
+    pcall(function() setclipboard(KEY_LINK) end)
+    pcall(function()
+        if syn and syn.open_url then syn.open_url(KEY_LINK)
+        elseif openurl then openurl(KEY_LINK) end
+    end)
+    showNotif("🔗 Link copiado! Abra no navegador.", Color3.fromRGB(140, 200, 255))
+    getKeyBtn.Text = "✅ Link Copiado!"
+    task.delay(2, function()
+        if getKeyBtn and getKeyBtn.Parent then
+            getKeyBtn.Text = "📋 GET KEY"
+        end
+    end)
+end)
+
+submitBtn.MouseButton1Click:Connect(function()
+    local entered = keyBox.Text
+    if entered ~= CORRECT_KEY then
+        statusLabel.TextColor3 = Color3.fromRGB(255, 60, 60)
+        statusLabel.Text = "❌ ERRO: Key inválida!"
+        keyBox.BackgroundColor3 = Color3.fromRGB(50, 10, 10)
+        task.delay(0.3, function()
+            keyBox.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+        end)
+    else
+        statusLabel.TextColor3 = Color3.fromRGB(80, 255, 120)
+        statusLabel.Text = "✅ Key aceita! Carregando..."
+        task.wait(0.8)
+        KeyGui:Destroy()
+        openMainHub()
+    end
+end)
+
+-- ============================================================
+-- HUB PRINCIPAL
+-- ============================================================
+function openMainHub()
+
+    local HubGui = Instance.new("ScreenGui")
+    HubGui.Name = "PudimHub"
+    HubGui.ResetOnSpawn = false
+    HubGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    HubGui.Parent = LP.PlayerGui
+
+    -- Botão flutuante circular
+    local floatBtn = Instance.new("TextButton")
+    floatBtn.Size = UDim2.new(0, 62, 0, 62)
+    floatBtn.Position = UDim2.new(0, 30, 0.5, -31)
+    floatBtn.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+    floatBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    floatBtn.Font = Enum.Font.GothamBold
+    floatBtn.TextSize = 10
+    floatBtn.Text = "PUDIM"
+    floatBtn.BorderSizePixel = 0
+    floatBtn.ZIndex = 10
+    floatBtn.Parent = HubGui
+
+    local fbCorner = Instance.new("UICorner")
+    fbCorner.CornerRadius = UDim.new(1, 0)
+    fbCorner.Parent = floatBtn
+    applyRGBStroke(floatBtn, 3)
+    makeDraggable(floatBtn)
+
+    RunService.RenderStepped:Connect(function()
+        if floatBtn and floatBtn.Parent then
+            floatBtn.TextColor3 = getRainbowColor(1)
+        end
+    end)
+
+    local hubOpen = false
+
+    -- Frame principal
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Name = "MainFrame"
+    MainFrame.Size = UDim2.new(0, 330, 0, 560)
+    MainFrame.Position = UDim2.new(0, 110, 0.5, -280)
+    MainFrame.BackgroundColor3 = Color3.fromRGB(8, 8, 8)
+    MainFrame.BorderSizePixel = 0
+    MainFrame.Visible = false
+    MainFrame.Active = true
+    MainFrame.ZIndex = 5
+    MainFrame.Parent = HubGui
+
+    local mfCorner = Instance.new("UICorner")
+    mfCorner.CornerRadius = UDim.new(0, 18)
+    mfCorner.Parent = MainFrame
+    applyRGBStroke(MainFrame, 3)
+    makeDraggable(MainFrame)
+
+    -- Título
+    local hubTitle = Instance.new("TextLabel")
+    hubTitle.Size = UDim2.new(1, -50, 0, 46)
+    hubTitle.Position = UDim2.new(0, 10, 0, 0)
+    hubTitle.BackgroundTransparency = 1
+    hubTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+    hubTitle.Font = Enum.Font.GothamBold
+    hubTitle.TextSize = 18
+    hubTitle.Text = "🍮 PudimScripts"
+    hubTitle.ZIndex = 6
+    hubTitle.Parent = MainFrame
+
+    RunService.RenderStepped:Connect(function()
+        if hubTitle and hubTitle.Parent then
+            hubTitle.TextColor3 = getRainbowColor()
+        end
+    end)
+
+    -- Botão X fechar
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Size = UDim2.new(0, 36, 0, 36)
+    closeBtn.Position = UDim2.new(1, -44, 0, 5)
+    closeBtn.BackgroundColor3 = Color3.fromRGB(180, 30, 30)
+    closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    closeBtn.Font = Enum.Font.GothamBold
+    closeBtn.TextSize = 16
+    closeBtn.Text = "✕"
+    closeBtn.BorderSizePixel = 0
+    closeBtn.ZIndex = 7
+    closeBtn.Parent = MainFrame
+
+    local cbCorner = Instance.new("UICorner")
+    cbCorner.CornerRadius = UDim.new(0, 8)
+    cbCorner.Parent = closeBtn
+
+    -- ScrollingFrame
+    local scrollFrame = Instance.new("ScrollingFrame")
+    scrollFrame.Size = UDim2.new(1, -16, 1, -56)
+    scrollFrame.Position = UDim2.new(0, 8, 0, 50)
+    scrollFrame.BackgroundTransparency = 1
+    scrollFrame.BorderSizePixel = 0
+    scrollFrame.ScrollBarThickness = 4
+    scrollFrame.ScrollBarImageColor3 = Color3.fromRGB(80, 80, 80)
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 900)
+    scrollFrame.ZIndex = 6
+    scrollFrame.Parent = MainFrame
+
+    local listLayout = Instance.new("UIListLayout")
+    listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    listLayout.Padding = UDim.new(0, 10)
+    listLayout.Parent = scrollFrame
+
+    local padLayout = Instance.new("UIPadding")
+    padLayout.PaddingTop = UDim.new(0, 8)
+    padLayout.PaddingLeft = UDim.new(0, 8)
+    padLayout.PaddingRight = UDim.new(0, 8)
+    padLayout.Parent = scrollFrame
+
+    -- ============================================================
+    -- CRIADORES DE BOTÃO
+    -- ============================================================
+
+    local function createButton(label, order)
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, -16, 0, 44)
+        btn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+        btn.TextColor3 = Color3.fromRGB(230, 230, 230)
+        btn.Font = Enum.Font.GothamBold
+        btn.TextSize = 14
+        btn.Text = label
+        btn.BorderSizePixel = 0
+        btn.LayoutOrder = order or 0
+        btn.ZIndex = 7
+        btn.Parent = scrollFrame
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 10)
+        c.Parent = btn
+        applyRGBStroke(btn, 2)
+        return btn
+    end
+
+    local function createToggle(labelOn, labelOff, order, onEnable, onDisable)
+        local state = false
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, -16, 0, 44)
+        btn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+        btn.TextColor3 = Color3.fromRGB(180, 180, 180)
+        btn.Font = Enum.Font.GothamBold
+        btn.TextSize = 14
+        btn.Text = "⬜ " .. labelOff
+        btn.BorderSizePixel = 0
+        btn.LayoutOrder = order or 0
+        btn.ZIndex = 7
+        btn.Parent = scrollFrame
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 10)
+        c.Parent = btn
+        applyRGBStroke(btn, 2)
+
+        btn.MouseButton1Click:Connect(function()
+            state = not state
+            if state then
+                btn.Text = "✅ " .. labelOn
+                btn.TextColor3 = Color3.fromRGB(100, 255, 140)
+                btn.BackgroundColor3 = Color3.fromRGB(10, 30, 15)
+                if onEnable then onEnable() end
+            else
+                btn.Text = "⬜ " .. labelOff
+                btn.TextColor3 = Color3.fromRGB(180, 180, 180)
+                btn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+                if onDisable then onDisable() end
+            end
+        end)
+        return btn
+    end
+
+    -- Separador visual com label
+    local function createSeparator(label, order)
+        local sep = Instance.new("TextLabel")
+        sep.Size = UDim2.new(1, -16, 0, 28)
+        sep.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+        sep.TextColor3 = Color3.fromRGB(140, 140, 140)
+        sep.Font = Enum.Font.GothamBold
+        sep.TextSize = 11
+        sep.Text = "— " .. label .. " —"
+        sep.BorderSizePixel = 0
+        sep.LayoutOrder = order or 0
+        sep.ZIndex = 7
+        sep.Parent = scrollFrame
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 6)
+        c.Parent = sep
+        -- RGB no texto do separador
+        RunService.RenderStepped:Connect(function()
+            if sep and sep.Parent then
+                sep.TextColor3 = getRainbowColor(order * 0.3)
+            end
+        end)
+        return sep
+    end
+
+    -- Abrir/fechar hub
+    floatBtn.MouseButton1Click:Connect(function()
+        hubOpen = not hubOpen
+        MainFrame.Visible = hubOpen
+    end)
+    closeBtn.MouseButton1Click:Connect(function()
+        hubOpen = false
+        MainFrame.Visible = false
+    end)
+
+    -- ============================================================
+    -- SEÇÃO: POSIÇÃO
+    -- ============================================================
+    createSeparator("📍 POSIÇÃO", 0)
+
+    -- 1. SAVE POSITION
+    local saveBtn = createButton("💾 Save Position", 1)
+    saveBtn.MouseButton1Click:Connect(function()
+        local char = LP.Character
+        if char then
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                F.SavedCFrame = hrp.CFrame
+                showNotif("✅ Posição salva com sucesso!", Color3.fromRGB(80, 255, 120))
+                saveBtn.Text = "✅ Posição Salva!"
+                task.delay(1.5, function()
+                    if saveBtn and saveBtn.Parent then
+                        saveBtn.Text = "💾 Save Position"
+                    end
+                end)
+            end
+        end
+    end)
+
+    -- 2. TP SAVED
+    local tpSavedBtn = createButton("📍 TP Saved", 2)
+    tpSavedBtn.MouseButton1Click:Connect(function()
+        if F.SavedCFrame then
+            local char = LP.Character
+            if char then
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    hrp.CFrame = F.SavedCFrame
+                    showNotif("📍 Teleportado para posição salva!", Color3.fromRGB(100, 200, 255))
+                end
+            end
+        else
+            showNotif("❌ Nenhuma posição salva ainda!", Color3.fromRGB(255, 80, 80))
+        end
+    end)
+
+    -- 3. TP FORWARD
+    local tpFwdBtn = createButton("⬆️ TP Forward (+10 studs)", 3)
+    tpFwdBtn.MouseButton1Click:Connect(function()
+        local char = LP.Character
+        if char then
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                hrp.CFrame = hrp.CFrame + hrp.CFrame.LookVector * 10
+                showNotif("⬆️ Teleportado 10 studs para frente!", Color3.fromRGB(180, 220, 255))
+            end
+        end
+    end)
+
+    -- 4. TP PRA BAIXO
+    local tpDownBtn = createButton("⬇️ TP pra Baixo (-10 studs)", 4)
+    tpDownBtn.MouseButton1Click:Connect(function()
+        local char = LP.Character
+        if char then
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                hrp.CFrame = hrp.CFrame - Vector3.new(0, 10, 0)
+                showNotif("⬇️ Teleportado 10 studs para baixo!", Color3.fromRGB(180, 220, 255))
+            end
+        end
+    end)
+
+    -- 5. TP PRA CIMA ← NOVO!
+    local tpUpBtn = createButton("🔼 TP pra Cima (+25 studs)", 5)
+    tpUpBtn.MouseButton1Click:Connect(function()
+        local char = LP.Character
+        if char then
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                hrp.CFrame = hrp.CFrame + Vector3.new(0, 25, 0)
+                showNotif("🔼 Teleportado 25 studs para cima!", Color3.fromRGB(200, 180, 255))
+            end
+        end
+    end)
+
+    -- ============================================================
+    -- SEÇÃO: MOVIMENTAÇÃO
+    -- ============================================================
+    createSeparator("🏃 MOVIMENTAÇÃO", 10)
+
+    -- 6. NOCLIP
+    local noclipConn = nil
+    createToggle("NoClip ATIVO", "NoClip", 11,
+        function()
+            F.NoClip = true
+            noclipConn = RunService.Stepped:Connect(function()
+                if F.NoClip then
+                    local char = LP.Character
+                    if char then
+                        for _, part in pairs(char:GetDescendants()) do
+                            if part:IsA("BasePart") then
+                                part.CanCollide = false
+                            end
+                        end
+                        local hum = char:FindFirstChildOfClass("Humanoid")
+                        if hum then hum:ChangeState(11) end
+                    end
+                end
+            end)
+            showNotif("🔓 NoClip ATIVADO!", Color3.fromRGB(100, 255, 140))
+        end,
+        function()
+            F.NoClip = false
+            if noclipConn then noclipConn:Disconnect() noclipConn = nil end
+            local char = LP.Character
+            if char then
+                for _, part in pairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then part.CanCollide = true end
+                end
+            end
+            showNotif("🔒 NoClip DESATIVADO!", Color3.fromRGB(255, 140, 80))
+        end
+    )
+
+    -- 7. INF JUMP ← NOVO!
+    local infJumpConn = nil
+    createToggle("Inf Jump ATIVO", "Inf Jump", 12,
+        function()
+            F.InfJump = true
+            infJumpConn = UserInputService.JumpRequest:Connect(function()
+                if F.InfJump then
+                    local char = LP.Character
+                    if char then
+                        local hum = char:FindFirstChildOfClass("Humanoid")
+                        if hum then
+                            -- Força o estado de pulo mesmo no ar
+                            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                        end
+                    end
+                end
+            end)
+            showNotif("🦘 Inf Jump ATIVADO! Pule sem parar!", Color3.fromRGB(100, 255, 140))
+        end,
+        function()
+            F.InfJump = false
+            if infJumpConn then infJumpConn:Disconnect() infJumpConn = nil end
+            showNotif("🚫 Inf Jump DESATIVADO!", Color3.fromRGB(255, 140, 80))
+        end
+    )
+
+    -- 8. ANTI RAGDOLL ← NOVO!
+    local antiRagdollConn  = nil
+    local antiDamageConns  = {}
+
+    local function connectAntiRagdoll()
+        -- Remove ragdoll e trava estado do humanoid
+        local char = LP.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+
+        -- Desativar todos os estados de ragdoll/fall/seated
+        hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,       false)
+        hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown,   false)
+        hum:SetStateEnabled(Enum.HumanoidStateType.Physics,       false)
+
+        -- Bloquear queda de HP
+        local dmgConn = hum.HealthChanged:Connect(function(newHP)
+            if F.AntiRagdoll and newHP < hum.MaxHealth then
+                hum.Health = hum.MaxHealth
+            end
+        end)
+        table.insert(antiDamageConns, dmgConn)
+
+        -- Loop para manter estado Running (não cai)
+        antiRagdollConn = RunService.Heartbeat:Connect(function()
+            if F.AntiRagdoll and hum and hum.Parent then
+                local state = hum:GetState()
+                if state == Enum.HumanoidStateType.Ragdoll or
+                   state == Enum.HumanoidStateType.FallingDown or
+                   state == Enum.HumanoidStateType.Physics then
+                    hum:ChangeState(Enum.HumanoidStateType.Running)
+                end
+                -- Manter HP no máximo
+                if hum.Health < hum.MaxHealth then
+                    hum.Health = hum.MaxHealth
+                end
+            end
+        end)
+    end
+
+    local function disconnectAntiRagdoll()
+        if antiRagdollConn then antiRagdollConn:Disconnect() antiRagdollConn = nil end
+        for _, c in pairs(antiDamageConns) do pcall(function() c:Disconnect() end) end
+        antiDamageConns = {}
+        -- Reativar estados normais
+        local char = LP.Character
+        if char then
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,     true)
+                hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+                hum:SetStateEnabled(Enum.HumanoidStateType.Physics,     true)
+            end
+        end
+    end
+
+    createToggle("Anti Ragdoll ATIVO", "Anti Ragdoll", 13,
+        function()
+            F.AntiRagdoll = true
+            connectAntiRagdoll()
+            -- Reconectar ao respawn
+            LP.CharacterAdded:Connect(function()
+                if F.AntiRagdoll then
+                    task.wait(0.5)
+                    disconnectAntiRagdoll()
+                    connectAntiRagdoll()
+                end
+            end)
+            showNotif("🛡️ Anti Ragdoll ATIVADO! Sem dano, sem queda!", Color3.fromRGB(100, 255, 140))
+        end,
+        function()
+            F.AntiRagdoll = false
+            disconnectAntiRagdoll()
+            showNotif("🚫 Anti Ragdoll DESATIVADO!", Color3.fromRGB(255, 140, 80))
+        end
+    )
+
+    -- ============================================================
+    -- SEÇÃO: VISUAL
+    -- ============================================================
+    createSeparator("👁️ VISUAL", 20)
+
+    -- 9. ESP ENEMY
+    local espConn = nil
+
+    local function clearESP()
+        for _, obj in pairs(espObjects) do
+            pcall(function() obj:Destroy() end)
+        end
+        espObjects = {}
+    end
+
+    local function createESPForPlayer(player)
+        if player == LP then return end
+        local function setup()
+            local char = player.Character
+            if not char then return end
+            local highlight = Instance.new("Highlight")
+            highlight.Name = "PudimESP_" .. player.Name
+            highlight.Adornee = char
+            highlight.FillColor = Color3.fromRGB(255, 50, 50)
+            highlight.FillTransparency = 0.6
+            highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+            highlight.OutlineTransparency = 0
+            highlight.Parent = char
+            table.insert(espObjects, highlight)
+            RunService.RenderStepped:Connect(function()
+                if F.ESP and highlight and highlight.Parent then
+                    highlight.OutlineColor = getRainbowColor(player.UserId * 0.1)
+                end
+            end)
+        end
+        setup()
+        player.CharacterAdded:Connect(function()
+            task.wait(0.5)
+            setup()
+        end)
+    end
+
+    createToggle("ESP Enemy ATIVO", "ESP Enemy", 21,
+        function()
+            F.ESP = true
+            for _, p in pairs(Players:GetPlayers()) do createESPForPlayer(p) end
+            espConn = Players.PlayerAdded:Connect(function(p) createESPForPlayer(p) end)
+            showNotif("👁️ ESP Enemy ATIVADO!", Color3.fromRGB(100, 255, 140))
+        end,
+        function()
+            F.ESP = false
+            if espConn then espConn:Disconnect() espConn = nil end
+            clearESP()
+            showNotif("🚫 ESP Enemy DESATIVADO!", Color3.fromRGB(255, 140, 80))
+        end
+    )
+
+    -- 10. X-RAY
+    local xrayConn = nil
+
+    local function applyXRay()
+        xrayParts = {}
+        for _, obj in pairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") or obj:IsA("UnionOperation") then
+                local isChar = false
+                for _, p in pairs(Players:GetPlayers()) do
+                    if p.Character and obj:IsDescendantOf(p.Character) then
+                        isChar = true break
+                    end
+                end
+                if not isChar then
+                    table.insert(xrayParts, {part = obj, originalTransp = obj.Transparency})
+                    obj.Transparency = 0.29
+                end
+            end
+        end
+    end
+
+    local function removeXRay()
+        for _, data in pairs(xrayParts) do
+            pcall(function()
+                if data.part and data.part.Parent then
+                    data.part.Transparency = data.originalTransp
+                end
+            end)
+        end
+        xrayParts = {}
+    end
+
+    createToggle("X-Ray ATIVO", "X-Ray", 22,
+        function()
+            F.XRay = true
+            applyXRay()
+            xrayConn = workspace.DescendantAdded:Connect(function(obj)
+                if F.XRay and (obj:IsA("BasePart") or obj:IsA("UnionOperation")) then
+                    local isChar = false
+                    for _, p in pairs(Players:GetPlayers()) do
+                        if p.Character and obj:IsDescendantOf(p.Character) then
+                            isChar = true break
+                        end
+                    end
+                    if not isChar then
+                        table.insert(xrayParts, {part = obj, originalTransp = obj.Transparency})
+                        obj.Transparency = 0.29
+                    end
+                end
+            end)
+            showNotif("🔍 X-Ray ATIVADO!", Color3.fromRGB(100, 255, 140))
+        end,
+        function()
+            F.XRay = false
+            if xrayConn then xrayConn:Disconnect() xrayConn = nil end
+            removeXRay()
+            showNotif("🚫 X-Ray DESATIVADO!", Color3.fromRGB(255, 140, 80))
+        end
+    )
+
+    -- 11. INVISIBLE ← NOVO!
+    local invisOriginal = {} -- guarda transparência original de cada parte
+
+    local function applyInvisible()
+        local char = LP.Character
+        if not char then return end
+        invisOriginal = {}
+        for _, part in pairs(char:GetDescendants()) do
+            if part:IsA("BasePart") or part:IsA("Decal") then
+                -- Salva transparência original
+                invisOriginal[part] = part.Transparency
+                -- Deixa invisível
+                part.Transparency = 1
+            end
+        end
+        -- Esconder accessories também
+        for _, acc in pairs(char:GetChildren()) do
+            if acc:IsA("Accessory") then
+                local handle = acc:FindFirstChild("Handle")
+                if handle then
+                    invisOriginal[handle] = handle.Transparency
+                    handle.Transparency = 1
+                end
+            end
+        end
+    end
+
+    local function removeInvisible()
+        local char = LP.Character
+        if not char then return end
+        for part, originalTransp in pairs(invisOriginal) do
+            pcall(function()
+                if part and part.Parent then
+                    part.Transparency = originalTransp
+                end
+            end)
+        end
+        invisOriginal = {}
+    end
+
+    local invisConn = nil
+    createToggle("Invisible ATIVO", "Invisible", 23,
+        function()
+            F.Invisible = true
+            applyInvisible()
+            -- Manter invisível mesmo após animações mudarem partes
+            invisConn = RunService.RenderStepped:Connect(function()
+                if F.Invisible then
+                    local char = LP.Character
+                    if char then
+                        for _, part in pairs(char:GetDescendants()) do
+                            if (part:IsA("BasePart") or part:IsA("Decal")) and
+                               part.Transparency ~= 1 then
+                                part.Transparency = 1
+                            end
+                        end
+                    end
+                end
+            end)
+            -- Reaplicar ao respawnar
+            LP.CharacterAdded:Connect(function(newChar)
+                if F.Invisible then
+                    task.wait(0.5)
+                    applyInvisible()
+                end
+            end)
+            showNotif("👻 Invisible ATIVADO! Ninguém te vê!", Color3.fromRGB(100, 255, 140))
+        end,
+        function()
+            F.Invisible = false
+            if invisConn then invisConn:Disconnect() invisConn = nil end
+            removeInvisible()
+            showNotif("👀 Invisible DESATIVADO!", Color3.fromRGB(255, 140, 80))
+        end
+    )
+
+    -- ============================================================
+    -- SEÇÃO: FARM / AUTO
+    -- ============================================================
+    createSeparator("🤖 FARM / AUTO", 30)
+
+    -- 12. AUTO STEAL
+    local function findBrainrotToSteal()
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LP then
+                local baseFolder = workspace:FindFirstChild(player.Name) or
+                                   workspace:FindFirstChild("Base_" .. player.Name)
+                if baseFolder then
+                    for _, obj in pairs(baseFolder:GetDescendants()) do
+                        if obj:IsA("ProximityPrompt") then
+                            local act = string.lower(obj.ActionText or "")
+                            local ob2 = string.lower(obj.ObjectText or "")
+                            if act:find("steal") or act:find("roubar") or
+                               ob2:find("brainrot") or ob2:find("steal") then
+                                return obj
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        for _, obj in pairs(workspace:GetDescendants()) do
+            if obj:IsA("ProximityPrompt") then
+                local act = string.lower(obj.ActionText or "")
+                local ob2 = string.lower(obj.ObjectText or "")
+                if (act:find("steal") or act:find("roubar")) and
+                   (ob2:find("brainrot") or ob2:find("brain")) then
+                    return obj
+                end
+            end
+        end
+        return nil
+    end
+
+    local function goToMyBase()
+        local baseFolder = workspace:FindFirstChild(LP.Name) or
+                           workspace:FindFirstChild("Base_" .. LP.Name)
+        if baseFolder then
+            local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local basePart = baseFolder:FindFirstChildOfClass("BasePart") or
+                                 baseFolder:FindFirstChildOfClass("Model")
+                if basePart and basePart:IsA("BasePart") then
+                    hrp.CFrame = basePart.CFrame + Vector3.new(0, 5, 0)
+                    return true
+                elseif basePart and basePart:IsA("Model") then
+                    local prim = basePart.PrimaryPart or basePart:FindFirstChildOfClass("BasePart")
+                    if prim then hrp.CFrame = prim.CFrame + Vector3.new(0, 5, 0) return true end
+                end
+            end
+        end
+        return false
+    end
+
+    createToggle("Auto Steal ATIVO", "Auto Steal", 31,
+        function()
+            F.AutoSteal = true
+            showNotif("🤖 Auto Steal ATIVADO!", Color3.fromRGB(100, 255, 140))
+            task.spawn(function()
+                while F.AutoSteal do
+                    pcall(function()
+                        local prompt = findBrainrotToSteal()
+                        if prompt then
+                            local part = prompt.Parent
+                            local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                            if hrp and part then
+                                if part:IsA("BasePart") then
+                                    hrp.CFrame = part.CFrame + Vector3.new(0, 3, 0)
+                                elseif part:IsA("Model") then
+                                    local pp = part.PrimaryPart or part:FindFirstChildOfClass("BasePart")
+                                    if pp then hrp.CFrame = pp.CFrame + Vector3.new(0, 3, 0) end
+                                end
+                                task.wait(0.2)
+                                fireproximityprompt(prompt)
+                                task.wait(0.5)
+                                goToMyBase()
+                                task.wait(0.5)
+                                showNotif("✅ Brainrot roubado!", Color3.fromRGB(80, 255, 120))
+                                if F.AutoKick then
+                                    task.wait(0.5)
+                                    showNotif("🚪 Saindo do servidor...", Color3.fromRGB(255, 200, 80))
+                                    task.wait(1)
+                                    LP:Kick("PudimSteal - Auto Kick após roubo")
+                                end
+                            end
+                        end
+                    end)
+                    task.wait(2)
+                end
+            end)
+        end,
+        function()
+            F.AutoSteal = false
+            showNotif("🚫 Auto Steal DESATIVADO!", Color3.fromRGB(255, 140, 80))
+        end
+    )
+
+    -- 13. AUTO KICK
+    createToggle("Auto Kick ATIVO", "Auto Kick", 32,
+        function()
+            F.AutoKick = true
+            showNotif("🚪 Auto Kick ATIVADO!", Color3.fromRGB(100, 255, 140))
+        end,
+        function()
+            F.AutoKick = false
+            showNotif("🚫 Auto Kick DESATIVADO!", Color3.fromRGB(255, 140, 80))
+        end
+    )
+
+    -- 14. AUTO PROXIMITY
+    local proxConn_Added = nil
+    local proxConn_Loop  = nil
+
+    local function setupPrompt(prompt)
+        if not managedPrompts[prompt] then
+            managedPrompts[prompt] = {
+                originalHold     = prompt.HoldDuration,
+                originalDist     = prompt.MaxActivationDistance,
+                originalReqInput = prompt.RequiresLineOfSight,
+            }
+        end
+        prompt.HoldDuration          = 0
+        prompt.MaxActivationDistance = 32
+        prompt.RequiresLineOfSight   = false
+        prompt.Enabled               = true
+    end
+
+    local function restorePrompt(prompt)
+        local data = managedPrompts[prompt]
+        if data then
+            pcall(function()
+                prompt.HoldDuration          = data.originalHold
+                prompt.MaxActivationDistance = data.originalDist
+                prompt.RequiresLineOfSight   = data.originalReqInput
+            end)
+        end
+    end
+
+    createToggle("AutoProximity ATIVO", "AutoProximity", 33,
+        function()
+            F.AutoProximity = true
+            for _, obj in pairs(workspace:GetDescendants()) do
+                if obj:IsA("ProximityPrompt") then
+                    pcall(function() setupPrompt(obj) end)
+                end
+            end
+            proxConn_Added = workspace.DescendantAdded:Connect(function(obj)
+                if F.AutoProximity and obj:IsA("ProximityPrompt") then
+                    task.wait(0.05)
+                    pcall(function() setupPrompt(obj) end)
+                end
+            end)
+            proxConn_Loop = RunService.Heartbeat:Connect(function()
+                if not F.AutoProximity then return end
+                local char = LP.Character
+                local hrp  = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                for _, obj in pairs(workspace:GetDescendants()) do
+                    if obj:IsA("ProximityPrompt") and obj.Enabled then
+                        pcall(function()
+                            local part = obj.Parent
+                            local partPos = nil
+                            if part and part:IsA("BasePart") then
+                                partPos = part.Position
+                            elseif part and part:IsA("Model") then
+                                local pp = part.PrimaryPart or part:FindFirstChildOfClass("BasePart")
+                                if pp then partPos = pp.Position end
+                            end
+                            if partPos then
+                                local dist = (hrp.Position - partPos).Magnitude
+                                if dist <= obj.MaxActivationDistance then
+                                    fireproximityprompt(obj)
+                                end
+                            end
+                        end)
+                    end
+                end
+            end)
+            showNotif("⚡ AutoProximity ATIVADO!", Color3.fromRGB(100, 255, 140))
+        end,
+        function()
+            F.AutoProximity = false
+            if proxConn_Added then proxConn_Added:Disconnect() proxConn_Added = nil end
+            if proxConn_Loop  then proxConn_Loop:Disconnect()  proxConn_Loop  = nil end
+            for prompt, _ in pairs(managedPrompts) do
+                pcall(function() restorePrompt(prompt) end)
+            end
+            managedPrompts = {}
+            showNotif("🚫 AutoProximity DESATIVADO!", Color3.fromRGB(255, 140, 80))
+        end
+    )
+
+    -- ============================================================
+    -- SEÇÃO: SERVIDOR
+    -- ============================================================
+    createSeparator("🌐 SERVIDOR", 40)
+
+    -- 15. SERVER HOP ← NOVO!
+    local serverHopBtn = createButton("🌐 Server Hop", 41)
+    serverHopBtn.MouseButton1Click:Connect(function()
+        serverHopBtn.Text = "⏳ Procurando servidor..."
+        serverHopBtn.TextColor3 = Color3.fromRGB(255, 200, 80)
+
+        task.spawn(function()
+            pcall(function()
+                local placeId = game.PlaceId
+
+                -- Buscar lista de servidores via API do Roblox
+                local url = "https://games.roblox.com/v1/games/" .. placeId ..
+                            "/servers/Public?sortOrder=Asc&limit=100"
+
+                local success, result = pcall(function()
+                    return HttpService:JSONDecode(
+                        game:HttpGet(url)
+                    )
+                end)
+
+                if success and result and result.data then
+                    local myJobId = game.JobId
+                    local targetServer = nil
+
+                    -- Achar um servidor diferente do atual com jogadores
+                    for _, server in pairs(result.data) do
+                        if server.id ~= myJobId and
+                           server.playing and server.playing > 0 and
+                           server.playing < server.maxPlayers then
+                            targetServer = server
+                            break
+                        end
+                    end
+
+                    if targetServer then
+                        showNotif("🌐 Entrando em novo servidor...", Color3.fromRGB(100, 200, 255))
+                        task.wait(1)
+                        TeleportService:TeleportToPlaceInstance(
+                            placeId,
+                            targetServer.id,
+                            LP
+                        )
+                    else
+                        -- Fallback: teleportar para o mesmo jogo (novo servidor)
+                        showNotif("🔄 Entrando em servidor aleatório...", Color3.fromRGB(255, 200, 80))
+                        task.wait(1)
+                        TeleportService:Teleport(placeId, LP)
+                    end
+                else
+                    -- Fallback direto
+                    showNotif("🔄 Trocando servidor...", Color3.fromRGB(255, 200, 80))
+                    task.wait(1)
+                    TeleportService:Teleport(placeId, LP)
+                end
+            end)
+
+            -- Se falhou tudo, resetar o botão
+            if serverHopBtn and serverHopBtn.Parent then
+                serverHopBtn.Text = "🌐 Server Hop"
+                serverHopBtn.TextColor3 = Color3.fromRGB(230, 230, 230)
+            end
+        end)
+    end)
+
+    -- ============================================================
+    -- CANVAS AUTOMÁTICO
+    -- ============================================================
+    task.wait(0.1)
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 30)
+    listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 30)
+    end)
+
+    showNotif("🍮 PudimSteal v2.0 carregado!", Color3.fromRGB(100, 255, 200))
+end
+
+print("✅ PudimSteal v2.0 iniciado!")
